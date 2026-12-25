@@ -39,3 +39,7 @@ ps aux | grep -v grep | grep python      # Which Python scripts are running
 - I2C enabled via raspi-config
 - ADS1115 detected at 0x48 (i2cdetect -y 1)
 - Wiring: VDD→3.3V (pin 1), GND→pin 14, SCL→pin 5, SDA→pin 3, ADDR→GND
+
+## Security
+- SSH: key-only login (PasswordAuthentication no), root login disabled
+- Config: /etc/ssh/sshd_config.d/00-hardening.conf
