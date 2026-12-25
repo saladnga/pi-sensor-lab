@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>vupi sensor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: sans-serif; margin: 20px; }
+    #now { font-size: 2em; margin-bottom: 10px; }
+    .muted { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Hello from Raspberry Pi</h1>
+  <p class="muted">Page loaded: {{ now }}</p>
+
+  <h2>System health</h2>
+  <div id="system">--</div>
+
+  <h2>NTC temperature</h2>
+  <div id="now">--</div>
+  <canvas id="chart"></canvas>
+
+  <script>
+    // ----- System health -----
+    async function refreshSystem() {
+      const s = await (await fetch("/api/system")).json();
+      const ok = s.throttled === "0x0" ? "OK" : "WARNING " + s.throttled;
+      document.getElementById("system").textContent =
+        `Time: ${s.time} | CPU: ${s.cpu_temp} | Power/thermal: ${ok} | Disk: ${s.disk_used_pct}% | RAM: ${s.mem_used_pct}%`;
+    }
+
+    // ----- Temperature chart -----
+    const chart = new Chart(document.getElementById("chart"), {
+      type: "line",
+      data: { labels: [], datasets: [{ label: "Temp (°C)", data: [], borderWidth: 2, pointRadius: 0 }] },
+      options: { animation: false, scales: { x: { ticks: { maxTicksLimit: 6 } } } }
+    });
+
+    async function refreshChart() {
+      const rows = await (await fetch("/api/history")).json();
+      chart.data.labels = rows.map(r => r.t.slice(11));
+      chart.data.datasets[0].data = rows.map(r => r.temp);
+      chart.update();
+      if (rows.length) {
+        document.getElementById("now").textContent = rows[rows.length - 1].temp.toFixed(1) + " °C";
+      }
+    }
+
+    refreshSystem();
+    refreshChart();
+    setInterval(refreshSystem, 5000);
+    setInterval(refreshChart, 2000);
+  </script>
+</body>
+</html>
