@@ -5,12 +5,31 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 import json
-from flask import Flask, jsonify, render_template, request
+import os
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request, Response
+from werkzeug.security import check_password_hash
 
 LOG_FILE = Path(__file__).resolve().parent.parent / "data" / "ntc_alert.csv"
 CONTROL_FILE = Path(__file__).resolve().parent.parent / "data" / "control.json"
 
 app = Flask(__name__)
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+DASH_USER = os.environ["DASH_USER"]
+DASH_PASS_HASH = os.environ["DASH_PASS_HASH"]
+
+
+@app.before_request
+def require_login():
+    auth = request.authorization
+    if (
+        not auth
+        or auth.username != DASH_USER
+        or not check_password_hash(DASH_PASS_HASH, auth.password)
+    ):
+        return Response(
+            "Login required", 401, {"WWW-Authenticate": 'Basic realm="vupi"'}
+        )
 
 
 # 1. System health

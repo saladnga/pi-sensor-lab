@@ -2,3 +2,5 @@ data/*.csv
 .venv/
 data/control.json
 data/control.json
+.env
+__pycache__/

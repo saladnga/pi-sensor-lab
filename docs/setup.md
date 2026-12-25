@@ -43,3 +43,7 @@ ps aux | grep -v grep | grep python      # Which Python scripts are running
 ## Security
 - SSH: key-only login (PasswordAuthentication no), root login disabled
 - Config: /etc/ssh/sshd_config.d/00-hardening.conf
+- Firewall (ufw): deny incoming by default
+  - 22/tcp: SSH (rate-limited)
+  - 5000/tcp: dashboard, LAN only (192.168.1.0/24)
+- Dashboard: HTTP Basic Auth on all routes; password stored as a scrypt hash in .env (not committed)
