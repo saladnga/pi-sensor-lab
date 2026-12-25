@@ -7,3 +7,7 @@
 - Current: 1.38 V / 330 Ω ≈ 4.2 mA
 - ON, no load (LED removed): 3.27 V
 - Drop under load: 0.13 V at ~4.2 mA → GPIO internal resistance ≈ 31 Ω
+
+## Button on GPIO27 (internal pull-up, active low)
+- Not pressed: 3.25 V (HIGH)
+- Pressed: 0 V (LOW)
