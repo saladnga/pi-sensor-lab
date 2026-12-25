@@ -34,3 +34,8 @@ journalctl -b | grep -i wlan | tail -5   # Wi-Fi errors since last boot
 
 # Processes
 ps aux | grep -v grep | grep python      # Which Python scripts are running
+
+## I2C / ADS1115
+- I2C enabled via raspi-config
+- ADS1115 detected at 0x48 (i2cdetect -y 1)
+- Wiring: VDD→3.3V (pin 1), GND→pin 14, SCL→pin 5, SDA→pin 3, ADDR→GND

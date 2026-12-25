@@ -1,9 +1,9 @@
 from time import sleep
 from gpiozero import LED
 
-led = LED(17) #GPIO17 = physical pin 11
+led = LED(17)  # GPIO17 = physical pin 11
 
-print ("Blinking LED on GPIO17. Press Ctrl+C to stop.")
+print("Blinking LED on GPIO17. Press Ctrl+C to stop.")
 
 try:
     while True:
