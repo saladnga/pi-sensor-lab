@@ -4,9 +4,11 @@ import subprocess
 from collections import deque
 from datetime import datetime
 from pathlib import Path
-from flask import Flask, jsonify, render_template
+import json
+from flask import Flask, jsonify, render_template, request
 
-LOG_FILE = Path(__file__).resolve().parent.parent / "data" / "ntc_log.csv"
+LOG_FILE = Path(__file__).resolve().parent.parent / "data" / "ntc_alert.csv"
+CONTROL_FILE = Path(__file__).resolve().parent.parent / "data" / "control.json"
 
 app = Flask(__name__)
 
@@ -24,7 +26,7 @@ def cpu_temp():
 def memory_used_pct():
     out = subprocess.run(["free", "-m"], capture_output=True, text=True).stdout
     mem = out.splitlines()[1].split()
-    total, available = int(mem[1]), int(mem[1])
+    total, available = int(mem[1]), int(mem[6])
     return round(100 * (total - available) / total, 1)
 
 
@@ -35,7 +37,15 @@ def read_last(n=300):
         return []
     with LOG_FILE.open() as f:
         rows = deque(csv.DictReader(f), maxlen=n)
-    return [{"t": r["timestamp"], "temp": float(r["temp_c"])} for r in rows]
+    return [
+        {
+            "t": r["timestamp"],
+            "temp": float(r["temp_c"]),
+            "baseline": float(r["baseline_c"]) if r["baseline_c"] else None,
+            "alert": r["alert"] == "1",
+        }
+        for r in rows
+    ]
 
 
 @app.route("/")
@@ -61,6 +71,22 @@ def system():
             "mem_used_pct": memory_used_pct(),
         }
     )
+
+
+def read_control():
+    try:
+        return json.loads(CONTROL_FILE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"muted": False}
+
+
+@app.route("/api/control", methods=["GET", "POST"])
+def control():
+    if request.method == "POST":
+        state = {"muted": bool(request.json.get("muted"))}
+        CONTROL_FILE.write_text(json.dumps(state))
+        return jsonify(state)
+    return jsonify(read_control())
 
 
 if __name__ == "__main__":

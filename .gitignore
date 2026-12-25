@@ -1,2 +1,4 @@
 data/*.csv
 .venv/
+data/control.json
+data/control.json

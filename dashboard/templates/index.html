@@ -19,10 +19,33 @@
   <div id="system">--</div>
 
   <h2>NTC temperature</h2>
+  <button id="muteBtn">Mute LED</button> <span id="muteState"></span>
+  <div id="alert" style="display:none; background:#c00; color:#fff; padding:10px; font-weight:bold;">
+    ALERT: temperature rising above baseline
+  </div>
   <div id="now">--</div>
   <canvas id="chart"></canvas>
 
   <script>
+    // ----- Mute control -----
+    let muted = false;
+
+    async function refreshControl() {
+      const c = await (await fetch("/api/control")).json();
+      muted = c.muted;
+      document.getElementById("muteBtn").textContent = muted ? "Unmute LED" : "Mute LED";
+      document.getElementById("muteState").textContent = muted ? "LED muted" : "";
+    }
+
+    document.getElementById("muteBtn").onclick = async () => {
+      await fetch("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ muted: !muted })
+      });
+      refreshControl();
+    };
+
     // ----- System health -----
     async function refreshSystem() {
       const s = await (await fetch("/api/system")).json();
@@ -34,7 +57,7 @@
     // ----- Temperature chart -----
     const chart = new Chart(document.getElementById("chart"), {
       type: "line",
-      data: { labels: [], datasets: [{ label: "Temp (°C)", data: [], borderWidth: 2, pointRadius: 0 }] },
+      data: { labels: [], datasets: [{ label: "Temp (°C)", data: [], borderWidth: 2, pointRadius: 0 }, { label: "Baseline (°C)", data: [], borderWidth: 1, pointRadius: 0, borderDash: [5, 5] }] },
       options: { animation: false, scales: { x: { ticks: { maxTicksLimit: 6 } } } }
     });
 
@@ -42,14 +65,19 @@
       const rows = await (await fetch("/api/history")).json();
       chart.data.labels = rows.map(r => r.t.slice(11));
       chart.data.datasets[0].data = rows.map(r => r.temp);
+      chart.data.datasets[1].data = rows.map(r => r.baseline);
+      const last = rows[rows.length - 1];
+      document.getElementById("alert").style.display = last && last.alert ? "block" : "none"; 
       chart.update();
       if (rows.length) {
         document.getElementById("now").textContent = rows[rows.length - 1].temp.toFixed(1) + " °C";
       }
     }
 
+    refreshControl();
     refreshSystem();
     refreshChart();
+    setInterval(refreshControl, 5000);
     setInterval(refreshSystem, 5000);
     setInterval(refreshChart, 2000);
   </script>
