@@ -15,3 +15,22 @@
 ## Measurements
 - 5V pin: 5.15 V
 - 3.3V pin: 3.27 V
+
+## System check
+
+# Network
+hostname -I			 # Pi's current IP
+arps -a | grep -i b8:27:eb 	 # (run on Mac) find the Pi when SSH fails
+
+# Health
+vcgencmd measure_temp		 # CPU temperature (ideally under ~60°C)
+vcgencmd get_throttled		 # 0x0 = fine; nonzero = undervoltage or overheating happened
+df -h / 			 # Free space on the SD card
+free -h				 # RAM usage
+
+# Logs
+dmesg | grep -i usb		 # Are USB devices detected
+journalctl -b | grep -i wlan | tail -5   # Wi-Fi errors since last boot
+
+# Processes
+ps aux | grep -v grep | grep python      # Which Python scripts are running
