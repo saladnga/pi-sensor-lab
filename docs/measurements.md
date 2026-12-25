@@ -5,3 +5,5 @@
 - Voltage across resistor: 1.38 V
 - Total: 3.26 V (supply measured 3.27 V)
 - Current: 1.38 V / 330 Ω ≈ 4.2 mA
+- ON, no load (LED removed): 3.27 V
+- Drop under load: 0.13 V at ~4.2 mA → GPIO internal resistance ≈ 31 Ω
