@@ -18,3 +18,9 @@
 | Low  | 0.000 | 0.00 | 0.00 |
 | Mid  | 1.547 | 1.56 | 0.01 |
 | High | 3.294 | 3.27 | 0.024 (~0.7%, within meter tolerance) |
+
+## NTC thermistor on A1 (10k fixed resistor, beta = 3950)
+- Node voltage: script 1.583 V, multimeter 1.58 V
+- Room temp: script 26.7 °C, reference ~26 °C (diff 0.7 °C)
+- Held by fingers: peaked at 32.6 °C, cooled back with exponential decay
+- 10k resistor measured 9.82 kΩ (code uses nominal 10 kΩ)
