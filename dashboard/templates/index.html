@@ -1,84 +1,157 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>vupi sensor</title>
+  <title>Raspberry Pi Temperature Monitor</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    body { font-family: sans-serif; margin: 20px; }
-    #now { font-size: 2em; margin-bottom: 10px; }
-    .muted { color: #666; }
+    :root {
+      --bg: #111;
+      --text: #e5e5e5;
+      --muted: #888;
+      --line: #2a2a2a;
+      --alert: #e5484d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    html, body { height: 100%; }
+    main {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 32px;
+    }
+    .grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .chart-box { position: relative; flex: 1; min-height: 200px; }
+    h1 { font-size: 1.2rem; font-weight: 600; margin: 0 0 4px; }
+    h2 { font-size: 0.8rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 12px; }
+    section { border-top: 1px solid var(--line); padding: 24px 0; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .label { color: var(--muted); font-size: 0.75rem; }
+    .value { font-size: 1.1rem; margin-top: 4px; }
+    .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    #now { font-size: 2.5rem; font-weight: 300; }
+    #alert { display: none; color: var(--alert); margin: 12px 0; }
+    button {
+      background: none;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--muted); }
+    .warn { color: var(--alert); }
+    @media (max-width: 500px) { .stats { grid-template-columns: repeat(2, 1fr); } }
   </style>
 </head>
 <body>
-  <h1>Hello from Raspberry Pi</h1>
-  <p class="muted">Page loaded: {{ now }}</p>
+  <main>
+    <h1>Raspberry Pi Temperature Monitor</h1>
+    <div class="muted">Loaded {{ now }} · Updated <span id="time">--</span></div>
 
-  <h2>System health</h2>
-  <div id="system">--</div>
+    <section>
+      <h2>System</h2>
+      <div class="stats">
+        <div><div class="label">CPU</div><div class="value" id="cpu">--</div></div>
+        <div><div class="label">Power / thermal</div><div class="value" id="throttle">--</div></div>
+        <div><div class="label">Disk</div><div class="value" id="disk">--</div></div>
+        <div><div class="label">RAM</div><div class="value" id="ram">--</div></div>
+      </div>
+    </section>
 
-  <h2>NTC temperature</h2>
-  <button id="muteBtn">Mute LED</button> <span id="muteState"></span>
-  <div id="alert" style="display:none; background:#c00; color:#fff; padding:10px; font-weight:bold;">
-    ALERT: temperature rising above baseline
-  </div>
-  <div id="now">--</div>
-  <canvas id="chart"></canvas>
+    <section class="grow">
+      <h2>Temperature</h2>
+      <div class="row">
+        <div id="now">--</div>
+        <button id="muteBtn">Mute LED</button>
+      </div>
+      <div id="alert">Above baseline</div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+    </section>
+  </main>
 
   <script>
-    // ----- Mute control -----
+    const $ = (id) => document.getElementById(id);
+    const getJSON = async (url) => (await fetch(url)).json();
+
+    // System
+    async function refreshSystem() {
+      const s = await getJSON("/api/system");
+      const ok = s.throttled === "0x0";
+      $("time").textContent = s.time.slice(11);
+      $("cpu").textContent = s.cpu_temp.replace("'C", " °C");
+      $("throttle").textContent = ok ? "OK" : s.throttled;
+      $("throttle").classList.toggle("warn", !ok);
+      $("disk").textContent = s.disk_used_pct + "%";
+      $("ram").textContent = s.mem_used_pct + "%";
+    }
+
+    // Mute
     let muted = false;
 
     async function refreshControl() {
-      const c = await (await fetch("/api/control")).json();
-      muted = c.muted;
-      document.getElementById("muteBtn").textContent = muted ? "Unmute LED" : "Mute LED";
-      document.getElementById("muteState").textContent = muted ? "LED muted" : "";
+      muted = (await getJSON("/api/control")).muted;
+      $("muteBtn").textContent = muted ? "Unmute LED" : "Mute LED";
     }
 
-    document.getElementById("muteBtn").onclick = async () => {
+    $("muteBtn").onclick = async () => {
       await fetch("/api/control", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ muted: !muted })
+        body: JSON.stringify({ muted: !muted }),
       });
       refreshControl();
     };
 
-    // ----- System health -----
-    async function refreshSystem() {
-      const s = await (await fetch("/api/system")).json();
-      const ok = s.throttled === "0x0" ? "OK" : "WARNING " + s.throttled;
-      document.getElementById("system").textContent =
-        `Time: ${s.time} | CPU: ${s.cpu_temp} | Power/thermal: ${ok} | Disk: ${s.disk_used_pct}% | RAM: ${s.mem_used_pct}%`;
-    }
+    // Chart
+    Chart.defaults.color = "#888";
+    Chart.defaults.borderColor = "#2a2a2a";
 
-    // ----- Temperature chart -----
-    const chart = new Chart(document.getElementById("chart"), {
+    const chart = new Chart($("chart"), {
       type: "line",
-      data: { labels: [], datasets: [{ label: "Temp (°C)", data: [], borderWidth: 2, pointRadius: 0 }, { label: "Baseline (°C)", data: [], borderWidth: 1, pointRadius: 0, borderDash: [5, 5] }] },
-      options: { animation: false, scales: { x: { ticks: { maxTicksLimit: 6 } } } }
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Temperature", data: [], borderColor: "#e5e5e5", borderWidth: 1.5, pointRadius: 0 },
+          { label: "Baseline", data: [], borderColor: "#666", borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+        ],
+      },
+      options: {
+        animation: false,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
+        scales: { x: { ticks: { maxTicksLimit: 5 } } },
+      },
     });
 
     async function refreshChart() {
-      const rows = await (await fetch("/api/history")).json();
-      chart.data.labels = rows.map(r => r.t.slice(11));
-      chart.data.datasets[0].data = rows.map(r => r.temp);
-      chart.data.datasets[1].data = rows.map(r => r.baseline);
-      const last = rows[rows.length - 1];
-      document.getElementById("alert").style.display = last && last.alert ? "block" : "none"; 
+      const rows = await getJSON("/api/history");
+      chart.data.labels = rows.map((r) => r.t.slice(11));
+      chart.data.datasets[0].data = rows.map((r) => r.temp);
+      chart.data.datasets[1].data = rows.map((r) => r.baseline);
       chart.update();
-      if (rows.length) {
-        document.getElementById("now").textContent = rows[rows.length - 1].temp.toFixed(1) + " °C";
-      }
+
+      const last = rows[rows.length - 1];
+      $("now").textContent = last ? last.temp.toFixed(1) + " °C" : "--";
+      $("alert").style.display = last && last.alert ? "block" : "none";
     }
 
-    refreshControl();
+    // Start
     refreshSystem();
+    refreshControl();
     refreshChart();
-    setInterval(refreshControl, 5000);
     setInterval(refreshSystem, 5000);
+    setInterval(refreshControl, 5000);
     setInterval(refreshChart, 2000);
   </script>
 </body>
